@@ -1,0 +1,14 @@
+{
+  "name": "mana-keeper",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Короткая игра на скорость реакции. Сам сайт — один файл index.html, пакеты нужны только для проверок в браузере.",
+  "scripts": {
+    "test": "node --test tests/core.test.mjs",
+    "test:browser": "node --test tests/browser.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}

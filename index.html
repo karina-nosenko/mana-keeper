@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Mana Keeper</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Запрещает странице любые сетевые запросы: результаты не могут уйти с устройства -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Короткая игра на скорость реакции. Записи хранятся только в этом браузере.">
+<meta name="theme-color" content="#101323">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l8 9-1 11-7 8-7-8-1-11z' fill='%23C5B4FF'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: dark;
+  --night: #101323;
+  --text: #F4F1FF;
+  --soft: #C4C6DC;
+  --lilac: #C5B4FF;
+  --ink: #19132C;
+  --line: rgba(197, 180, 255, .54);
+  --ui: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --tale: ui-serif, Georgia, "Noto Serif", "Times New Roman", serif;
+  --side: 20px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--night); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--night); color: var(--text); font: 1rem/1.4 var(--ui); }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+button {
+  font: inherit; color: inherit; min-height: 48px; padding: 0 18px; border: 0; border-radius: 16px;
+  background: none; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.sr { position: absolute; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.defs { position: absolute; }
+
+/* ---------- Главный экран ---------- */
+.home, .game { width: 100%; max-width: 480px; margin: 0 auto; }
+.home {
+  height: 100vh; height: 100dvh; display: flex; flex-direction: column; text-align: center;
+  padding: env(safe-area-inset-top) calc(var(--side) + env(safe-area-inset-right)) 0 calc(var(--side) + env(safe-area-inset-left));
+}
+.home > * { flex: 0 0 auto; }
+.bar { display: flex; align-items: center; justify-content: space-between; min-height: 56px; }
+.bar h1 { font: 500 1.0625rem/1.2 var(--tale); letter-spacing: .01em; }
+.link { color: var(--soft); padding: 0 12px; margin-right: -12px; }
+/* Камень стоит на одном месте при любом тексте. Сначала сжимается воздух, потом рисунок, текст — никогда */
+.home > .air { flex: 1 1 0; }
+.home > .sky { flex: 0 1000 8vh; flex-basis: 8dvh; }
+.home > .stage { flex: 0 1 min(32vh, 310px); flex-basis: min(32dvh, 310px); min-height: 112px; }
+.stage { position: relative; display: flex; justify-content: center; }
+.stage::before {
+  content: ""; position: absolute; left: calc(var(--side) * -1); right: calc(var(--side) * -1); top: 42%; height: 520px; margin-top: -260px; pointer-events: none;
+  background: radial-gradient(circle 260px, rgba(132, 118, 240, .30), rgba(84, 92, 196, .13) 46%, rgba(16, 19, 35, 0));
+}
+.gem { position: relative; height: 100%; aspect-ratio: 240 / 420; }
+.gem svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.result { padding-top: 10px; outline: none; text-wrap: balance; }
+.r-title { font: 500 1.3125rem/1.25 var(--tale); font-size: clamp(1.125rem, 5.4vw, 1.3125rem); }
+.r-title.long { font-size: 1.125rem; }
+.r-line { margin-top: 4px; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+.r-extra { margin-top: 2px; }
+.r-when, .r-note, .small { font-size: .875rem; line-height: 1.4; color: var(--soft); }
+.r-when { margin-top: 4px; }
+.r-note { margin-top: 8px; }
+.hint { padding-top: 10px; color: var(--text); text-wrap: balance; }
+.hint p + p { margin-top: 4px; }
+.cue { margin-bottom: 12px; color: var(--soft); text-wrap: balance; }
+.home[data-loading] :is(.result, .hint) { visibility: hidden; }
+
+.actions { padding: 14px 0 calc(12px + env(safe-area-inset-bottom)); }
+.actions button { width: 100%; }
+.primary { min-height: 56px; background: var(--lilac); color: var(--ink); font-size: 1.125rem; font-weight: 600; }
+.primary:active { background: #B3A0F4; }
+.quiet { margin-top: 10px; min-height: 50px; border: 1px solid rgba(196, 198, 220, .38); }
+.quiet:active { background: rgba(196, 198, 220, .10); }
+.undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; min-height: 50px; padding-left: 18px; border: 1px solid rgba(196, 198, 220, .38); border-radius: 16px; text-align: left; }
+.undo button { width: auto; color: var(--lilac); font-weight: 600; }
+.actions .small { margin-top: 5px; }
+.actions .where { margin-top: 9px; }
+.notice, .r-note { white-space: pre-line; }
+.notice { margin-bottom: 10px; padding: 9px 14px; border-radius: 14px; background: rgba(197, 180, 255, .12); text-wrap: balance; }
+.notice button { min-height: 48px; color: var(--lilac); font-weight: 600; }
+
+/* ---------- Кристалл ---------- */
+.liquid { transform: translateY(292px); visibility: hidden; }
+.haze { opacity: .75; }
+.lens, .dots, .matte { visibility: hidden; }
+[data-gem="low"] .at-low, [data-gem="mid"] .at-mid, [data-gem="high"] .at-high { visibility: visible; }
+.dots circle { fill: none; stroke: var(--soft); stroke-width: 1.4; opacity: .6; }
+.dots circle.lit { fill: var(--lilac); stroke: var(--lilac); opacity: 1; }
+[data-gem="low"] .liquid  { transform: translateY(205.1px); }  /* 30% внутренней высоты */
+[data-gem="mid"] .liquid  { transform: translateY(137.1px); }  /* 55% */
+[data-gem="high"] .liquid { transform: translateY(69.1px); }   /* 80% */
+:is([data-gem="low"], [data-gem="mid"], [data-gem="high"]) .liquid { visibility: visible; }
+.pour .liquid { transition: transform .45s cubic-bezier(.2, .7, .25, 1); }
+[data-gem="dots"] .dots { visibility: visible; }
+[data-gem="matte"] .matte { visibility: visible; }
+[data-gem="matte"] .front { opacity: .35; }
+[data-gem="dim"] :is(.back, .front) { opacity: .45; }
+@keyframes drift { from { transform: translate(-7px, 2px); } to { transform: translate(7px, -3px); } }
+.haze ellipse { animation: drift 9s ease-in-out infinite alternate; }
+.haze ellipse + ellipse { animation-duration: 13s; animation-direction: alternate-reverse; }
+
+/* ---------- Игра ---------- */
+html[data-view="game"] { overflow: hidden; overscroll-behavior: none; }
+html[data-view="game"] *, html[data-view="game"] *::before { animation: none !important; transition: none !important; }
+.game {
+  position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--night);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.game-top { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 var(--side) 0 8px; }
+.game-top button { padding: 0 12px; }
+.ticks { display: flex; gap: 5px; }
+.ticks i { width: 18px; height: 5px; border-radius: 3px; background: rgba(196, 198, 220, .26); }
+.ticks i.on { background: var(--lilac); }
+.field {
+  position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; overflow: hidden;
+  touch-action: none; -webkit-tap-highlight-color: transparent; cursor: pointer;
+}
+.field::before {
+  content: ""; position: absolute; inset: 2px 8px 8px; border: 1.5px solid var(--line); border-radius: 26px;
+  background: rgba(197, 180, 255, .035); pointer-events: none;
+}
+.field:focus-visible { outline: none; }
+.field:focus-visible::before { border-color: var(--text); border-width: 3px; }
+.field .stage { align-self: stretch; --side: 0px; flex: 0 1 min(56vh, 470px); flex-basis: min(56dvh, 470px); min-height: 0; margin-top: 22px; }
+.ready { position: relative; min-height: 2rem; padding-top: 8px; font: 500 1.25rem/1.2 var(--tale); }
+.ready.off { visibility: hidden; }
+.touch-here { position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; font-size: 1.125rem; color: var(--soft); }
+/* Искра всегда 44 × 44 CSS px, в одной точке, на тёмной передней грани. Нарисована заранее, показ — только смена opacity */
+.gem .spark { position: absolute; left: 50%; top: 40.48%; width: 44px; height: 44px; margin: -22px 0 0 -22px; opacity: 0; will-change: opacity; pointer-events: none; }
+.gem .spark.on { opacity: 1; }
+
+/* ---------- История ---------- */
+html:has(dialog[open]) { overflow: hidden; }
+dialog { border: 0; padding: 0; color: var(--text); background: #161A30; }
+dialog::backdrop { background: rgba(7, 8, 17, .74); }
+.panel { width: 100%; max-width: 480px; height: 100vh; height: 100dvh; max-height: none; margin: 0 auto; overflow-y: auto; overscroll-behavior: contain; }
+.panel-top {
+  position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; min-height: 56px; align-items: center;
+  padding: env(safe-area-inset-top) 8px 0; background: #161A30; border-bottom: 1px solid rgba(196, 198, 220, .16);
+}
+.panel-top button { padding: 0 12px; }
+.panel-top .get { color: var(--lilac); font-weight: 600; }
+.panel-body { padding: 6px var(--side) calc(24px + env(safe-area-inset-bottom)); }
+.panel h2 { font: 500 1.3125rem/1.25 var(--tale); padding-top: 14px; }
+.panel h3 { font: 500 1.0625rem/1.3 var(--tale); padding: 20px 0 4px; }
+.empty { padding: 28px 0; color: var(--soft); }
+.rows { list-style: none; }
+.rows li { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 64px; padding: 8px 0; border-bottom: 1px solid rgba(196, 198, 220, .14); }
+.rows time { font-variant-numeric: tabular-nums; color: var(--soft); margin-right: 10px; }
+.rows .facts { margin-top: 1px; font-size: .875rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.rows button { flex: none; padding: 0 10px; margin-right: -10px; color: var(--soft); }
+.about { margin-top: 26px; display: grid; gap: 10px; color: var(--soft); }
+.about h3 { padding: 0; color: var(--text); }
+.wipe { width: 100%; margin-top: 24px; border: 1px solid rgba(196, 198, 220, .38); }
+.panel .notice { margin: 14px 0 0; }
+.ask { width: min(92vw, 380px); margin: auto; padding: 22px 20px 18px; border-radius: 22px; background: #1D2240; }
+.ask p { font: 500 1.1875rem/1.35 var(--tale); text-wrap: balance; }
+.ask div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.ask .no { background: var(--lilac); color: var(--ink); font-weight: 600; }
+.ask .yes { border: 1px solid rgba(196, 198, 220, .38); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- Рисунок посоха: общие части для главного экрана и игры -->
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="c-glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8E86E8" stop-opacity=".34"/>
+      <stop offset=".34" stop-color="#1B1F42" stop-opacity=".72"/>
+      <stop offset=".7" stop-color="#0E1124" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#4A47A0" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="c-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".95"/>
+      <stop offset=".5" stop-color="#C5B4FF" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#9BE6F0" stop-opacity=".8"/>
+    </linearGradient>
+    <linearGradient id="c-liquid" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="230">
+      <stop offset="0" stop-color="#74E8E2"/>
+      <stop offset=".13" stop-color="#79C9F2"/>
+      <stop offset=".34" stop-color="#9A92FF"/>
+      <stop offset=".66" stop-color="#8F6BF6"/>
+      <stop offset="1" stop-color="#7650DC"/>
+    </linearGradient>
+    <linearGradient id="c-lens" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F2FFFD"/>
+      <stop offset=".45" stop-color="#B4F7F0"/>
+      <stop offset="1" stop-color="#7FDCDD"/>
+    </linearGradient>
+    <radialGradient id="c-shine">
+      <stop offset="0" stop-color="#F4FBFF" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#F4FBFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="c-haze">
+      <stop offset="0" stop-color="#A9ECF5" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#A9ECF5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="c-gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FBE9B7"/>
+      <stop offset=".45" stop-color="#D9B269"/>
+      <stop offset="1" stop-color="#8E6632"/>
+    </linearGradient>
+    <linearGradient id="c-wood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#241E3C"/>
+      <stop offset=".38" stop-color="#5E5386"/>
+      <stop offset="1" stop-color="#1F1A35"/>
+    </linearGradient>
+    <linearGradient id="c-fade" gradientUnits="userSpaceOnUse" x1="0" y1="352" x2="0" y2="400">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="m-handle" maskUnits="userSpaceOnUse" x="60" y="300" width="120" height="100"><path d="M60 300H180V400H60Z" fill="url(#c-fade)"/></mask>
+    <clipPath id="gem-inner"><path d="M118.4 14.7 L184.9 86.6 L179.1 209.5 L120.8 286.7 L60.9 213.4 L55.1 94.3 Z"/></clipPath>
+
+    <g id="gem-back">
+      <path d="M118 4 L192 84 L186 212 L121 298 L54 216 L48 92 Z" fill="url(#c-glass)"/>
+      <g fill="none" stroke="#D9D2FF" stroke-opacity=".16" stroke-width="1.2" stroke-linejoin="round">
+        <path d="M118 4 L104 80 L101 226 L121 298 M104 80 L48 92 M104 80 L192 84 M101 226 L54 216 M101 226 L186 212"/>
+      </g>
+    </g>
+    <g id="gem-front" stroke-linejoin="round">
+      <path d="M118 4 L82 110 L158 102 Z" fill="#fff" fill-opacity=".10"/>
+      <path d="M118 4 L48 92 L82 110 Z" fill="#fff" fill-opacity=".17"/>
+      <path d="M48 92 L82 110 L85 206 L54 216 Z" fill="#fff" fill-opacity=".09"/>
+      <path d="M192 84 L158 102 L155 200 L186 212 Z" fill="#070914" fill-opacity=".20"/>
+      <path d="M54 216 L85 206 L121 298 Z" fill="#fff" fill-opacity=".10"/>
+      <path d="M186 212 L155 200 L121 298 Z" fill="#070914" fill-opacity=".24"/>
+      <path d="M56 104 L64 108 L67 198 L60 203 Z" fill="#fff" fill-opacity=".26"/>
+      <path d="M113 24 L86 66 L92 72 L116 34 Z" fill="#fff" fill-opacity=".22"/>
+      <path d="M118 4 L82 110 L85 206 L121 298 M118 4 L158 102 L155 200 L121 298 M48 92 L82 110 L158 102 L192 84 M54 216 L85 206 L155 200 L186 212" fill="none" stroke="#EFEAFF" stroke-opacity=".36" stroke-width="1.3"/>
+      <path d="M118 4 L192 84 L186 212 L121 298 L54 216 L48 92 Z" fill="none" stroke="url(#c-edge)" stroke-width="2.4"/>
+    </g>
+    <g id="gem-mount" stroke-linejoin="round">
+      <g mask="url(#m-handle)">
+        <path d="M108 322 H132 L130 402 H110 Z" fill="url(#c-wood)"/>
+        <path d="M109 352 H131 M109.4 357 H130.6" stroke="#D9B269" stroke-width="1.8" fill="none"/>
+      </g>
+      <path d="M108 317 C84 299 66 274 58 234 C74 264 92 285 117 303 Z" fill="url(#c-gold)"/>
+      <path d="M133 317 C157 299 175 274 183 232 C167 262 149 284 124 303 Z" fill="url(#c-gold)"/>
+      <path d="M120.5 322 C113 304 113 286 121 264 C129 286 128.5 304 120.5 322 Z" fill="url(#c-gold)"/>
+      <path d="M103 309 C110 315 131 315 138 309 L134 329 C127 334 114 334 107 329 Z" fill="url(#c-gold)"/>
+      <path d="M106.5 323 C114 327.5 127 327.5 134.5 323" fill="none" stroke="#6F4E25" stroke-opacity=".7" stroke-width="1.4"/>
+    </g>
+    <path id="star" d="M22 0 C24 12.5 31.5 20 44 22 C31.5 24 24 31.5 22 44 C20 31.5 12.5 24 0 22 C12.5 20 20 12.5 22 0 Z"/>
+  </defs>
+</svg>
+
+<main id="home" class="home" data-loading>
+  <header class="bar">
+    <h1>Mana Keeper</h1>
+    <button id="open-history" class="link" type="button">История</button>
+  </header>
+  <div class="sky"></div>
+  <div class="stage">
+    <div class="gem" id="gem" data-gem="empty">
+      <svg viewBox="0 -20 240 420" aria-hidden="true" focusable="false">
+        <use class="back" href="#gem-back"/>
+        <g clip-path="url(#gem-inner)">
+          <g class="liquid" id="liquid">
+            <g class="haze">
+              <ellipse cx="104" cy="-14" rx="52" ry="20" fill="url(#c-haze)"/>
+              <ellipse cx="142" cy="-24" rx="40" ry="17" fill="url(#c-haze)"/>
+            </g>
+            <path d="M30 -4 Q120 12 210 -4 V300 H30 Z" fill="url(#c-liquid)"/>
+            <ellipse cx="110" cy="44" rx="46" ry="50" fill="url(#c-shine)"/>
+            <path class="lens at-low" d="M61 .6 Q120.5 7.5 180 .4 Q120.5 -10 61 .6 Z" fill="url(#c-lens)"/>
+            <path class="lens at-mid" d="M57 .1 Q119.5 7.9 182 .2 Q119.5 -11 57 .1 Z" fill="url(#c-lens)"/>
+            <path class="lens at-high" d="M75 2 Q121.5 6.1 168 1.7 Q121.5 -8 75 2 Z" fill="url(#c-lens)"/>
+          </g>
+        </g>
+        <use class="front" href="#gem-front"/>
+        <path class="matte" d="M118 4 L192 84 L186 212 L121 298 L54 216 L48 92 Z" fill="#8B8FA8" fill-opacity=".34" stroke="#C4C6DC" stroke-opacity=".6" stroke-width="2.4" stroke-linejoin="round"/>
+        <use href="#gem-mount"/>
+        <g class="dots" id="dots">
+          <circle cx="62.6" cy="282.7" r="3.6"/><circle cx="27.8" cy="212.7" r="3.6"/><circle cx="21.4" cy="123.4" r="3.6"/><circle cx="45.3" cy="42.3" r="3.6"/><circle cx="92.2" cy="-5.6" r="3.6"/>
+          <circle cx="147.8" cy="-5.6" r="3.6"/><circle cx="194.7" cy="42.3" r="3.6"/><circle cx="218.6" cy="123.4" r="3.6"/><circle cx="212.2" cy="212.7" r="3.6"/><circle cx="177.4" cy="282.7" r="3.6"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <div class="result" id="result" tabindex="-1">
+    <p class="r-title" id="r-title"></p>
+    <p class="r-line" id="r-line"></p>
+    <p class="r-extra" id="r-extra"></p>
+    <p class="r-when" id="r-when"></p>
+    <p class="r-note" id="r-note">Кристалл показывает изменение реакции.
+Самочувствие важнее показаний.</p>
+  </div>
+  <div class="hint" id="hint-full">
+    <p>Когда внутри камня появится белая искра, сразу коснись игровой области.</p>
+    <p>Целиться в искру не нужно.</p>
+  </div>
+  <div class="air"></div>
+  <div class="actions">
+    <p class="cue" id="hint-short" hidden>Коснись экрана, когда увидишь искру</p>
+    <p class="notice" id="notice" hidden></p>
+    <div class="notice" id="alarm" hidden><p id="alarm-text"></p><button id="alarm-save" type="button">Скачать JSON</button></div>
+    <button id="start" class="primary" type="button">Начать · ≈30 секунд</button>
+    <button id="mark" class="quiet" type="button">Сил больше нет</button>
+    <div class="undo" id="undo" hidden><span id="undo-text">Отметка сохранена</span><button id="undo-button" type="button">Отменить</button></div>
+    <p class="small">Только отметка времени, без игры</p>
+    <p class="small where" id="where">Записи хранятся только в этом браузере</p>
+    <noscript><p class="notice">Для игры нужен JavaScript.</p></noscript>
+  </div>
+</main>
+
+<section id="game" class="game" aria-label="Игра" hidden>
+  <div class="game-top">
+    <button id="exit" type="button">Выйти</button>
+    <div class="ticks" id="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="field" id="field" role="application" tabindex="0" aria-label="Игровая область. Коснись её или нажми пробел, когда увидишь белую искру">
+    <div class="stage">
+      <div class="gem">
+        <svg viewBox="0 -20 240 420" aria-hidden="true" focusable="false">
+          <use href="#gem-back"/><use href="#gem-front"/><use href="#gem-mount"/>
+        </svg>
+        <svg class="spark" id="spark" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true" focusable="false"><use href="#star" fill="#fff"/></svg>
+      </div>
+    </div>
+    <p class="ready" id="ready">Приготовься</p>
+    <p class="touch-here">Касайся здесь</p>
+  </div>
+</section>
+
+<dialog class="panel" id="history" aria-labelledby="history-title">
+  <div class="panel-top">
+    <button id="close-history" type="button">Закрыть</button>
+    <button id="save-json" class="get" type="button">Скачать JSON</button>
+  </div>
+  <div class="panel-body">
+    <h2 id="history-title">История</h2>
+    <p class="notice" id="history-notice" role="status" hidden></p>
+    <p class="empty" id="history-empty">Здесь появятся замеры и отметки</p>
+    <div id="history-list"></div>
+    <section class="about">
+      <h3>Как считается результат</h3>
+      <p>Сравниваем середину твоих результатов за раунд с обычной реакцией на этом устройстве. Для начала нужно 10 замеров за 3 или больше дней. Частые повторы не меняют ориентир. Это личный эксперимент. Быстрая реакция не гарантирует, что у тебя остались силы.</p>
+      <p>Лучше играть на одном телефоне, в одном браузере и одним пальцем: у разных устройств и способов ввода разные задержки.</p>
+      <p>Очистка данных браузера удалит историю. Скачай копию, если хочешь её сохранить. В файле JSON твоя личная история. Загрузить его обратно в этой версии нельзя.</p>
+    </section>
+    <button id="wipe" class="wipe" type="button">Удалить все данные</button>
+  </div>
+</dialog>
+
+<dialog class="ask" id="ask" role="alertdialog" aria-labelledby="ask-text">
+  <p id="ask-text"></p>
+  <div><button id="ask-no" class="no" type="button">Отмена</button><button id="ask-yes" class="yes" type="button">Удалить</button></div>
+</dialog>
+
+<p id="live" class="sr" aria-live="polite"></p>
+
+<!-- Расчёты и правила игры. Без DOM и таймеров, поэтому тесты берут этот блок прямо отсюда. -->
+<script id="mk-core">
+(() => {
+  'use strict';
+
+  const PROTOCOL = 'spark-8-v1';
+  const RULES = Object.freeze({
+    trials: 8,
+    readyMs: 700,          // «Приготовься»
+    gapMs: 150,            // пауза без приёма ввода
+    minRtMs: 100,          // раньше этого — преждевременное касание
+    maxRtMs: 1500,         // с этого момента — пропуск
+    frameLimitMs: 150,     // больший разрыв между кадрами портит попытку
+    minHits: 6,
+    maxFalseStarts: 2,
+    repeatMs: 15 * 60 * 1000,  // чаще раунды в ориентир не входят
+    baseSize: 30,
+    baseRounds: 10,
+    baseDays: 3,
+    minTolerance: 0.10,
+    madFactor: 2,
+    freshMs: 2 * 60 * 60 * 1000, // сколько показывать уровень
+  });
+
+  const isRound = (e) => e.kind === 'round';
+  const isMark = (e) => e.kind === 'depleted';
+  const ms = (iso) => Date.parse(iso);
+
+  // ---------- Время ----------
+
+  const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+
+  /** Момент события: UTC, местная дата и смещение на устройстве в этот момент. */
+  function stamp(time) {
+    const offsetMinutes = 0 - new Date(time).getTimezoneOffset();
+    return {
+      at: new Date(time).toISOString(),
+      localDate: new Date(time + offsetMinutes * 60000).toISOString().slice(0, 10),
+      offsetMinutes,
+    };
+  }
+
+  /** Часы и минуты по местному времени самого события, а не текущего пояса. */
+  const clockOf = (e) => new Date(ms(e.at) + e.offsetMinutes * 60000).toISOString().slice(11, 16);
+
+  function dayName(date, today) {
+    const days = Math.round((ms(today) - ms(date)) / 86400000);
+    if (days === 0) return 'сегодня';
+    if (days === 1) return 'вчера';
+    const [y, m, d] = date.split('-').map(Number);
+    return `${d} ${MONTHS[m - 1]}${y === Number(today.slice(0, 4)) ? '' : ` ${y}`}`;
+  }
+
+  const whenText = (e, today) => `${dayName(e.localDate, today)} в ${clockOf(e)}`;
+
+  // ---------- Раунд ----------
+
+  /** Восемь ожиданий от 1500 до 5000 мс с суммой 26 000 мс. */
+  function makeWaits(random) {
+    const waits = [];
+    for (let i = 0; i < 4; i += 1) {
+      const d = Math.floor(random() * 1751); // целое 0..1750
+      waits.push(3250 - d, 3250 + d);
+    }
+    for (let i = waits.length - 1; i > 0; i -= 1) { // Фишер — Йетс
+      const j = Math.floor(random() * (i + 1));
+      [waits[i], waits[j]] = [waits[j], waits[i]];
+    }
+    return waits;
+  }
+
+  /**
+   * Конечный автомат раунда: ready → wait → signal → gap → … → done | aborted.
+   * Своих таймеров нет: frame() вызывают из каждого requestAnimationFrame, press() — из обработчика ввода.
+   * now() — монотонные часы, wall() — календарные.
+   */
+  function createRound({ id, waits, now, wall, onWait, onSignal, onTrial, onDone }) {
+    const t0 = now();
+    const startedAt = new Date(wall()).toISOString();
+    const trials = [];
+    let state = 'ready';
+    let since = t0;    // начало ready или gap
+    let frameAt = t0;  // последний кадр, пока видна искра
+    let input = null;  // способ ввода задаёт первое игровое нажатие
+    let trial = null;
+
+    function beginWait(t) {
+      trial = { waitMs: waits[trials.length], from: t, shownAt: 0, earlyTaps: 0, timingIssue: false };
+      state = 'wait';
+      onWait(trials.length + 1);
+    }
+
+    /** Единственное место, где попытка получает исход. */
+    function settle(result, rtMs, clock) {
+      state = 'gap';
+      onSignal(false);
+      trials.push({
+        index: trials.length + 1,
+        waitMs: trial.waitMs,
+        shownAtMs: trial.shownAt - t0,
+        earlyTaps: trial.earlyTaps,
+        result,
+        rtMs,
+        clock,
+        timingIssue: trial.timingIssue,
+      });
+      onTrial(trials.length);
+      since = now();
+      if (trials.length === RULES.trials) {
+        state = 'done';
+        onDone({ id, kind: 'round', ...stamp(wall()), protocol: PROTOCOL, startedAt, durationMs: since - t0, input, trials });
+      }
+    }
+
+    function frame() {
+      const t = now();
+      if (state === 'ready') {
+        if (t - since >= RULES.readyMs) beginWait(t);
+      } else if (state === 'wait') {
+        if (t - trial.from < trial.waitMs) return;
+        onSignal(true);
+        trial.shownAt = now(); // тот же кадр, что и показ
+        frameAt = trial.shownAt;
+        state = 'signal';
+      } else if (state === 'signal') {
+        if (t - frameAt > RULES.frameLimitMs) trial.timingIssue = true;
+        frameAt = t;
+        if (t - trial.shownAt >= RULES.maxRtMs) settle('miss', null, null);
+      } else if (state === 'gap') {
+        if (t - since >= RULES.gapMs) beginWait(t);
+      }
+    }
+
+    /** kind — способ ввода, eventTime — event.timeStamp. */
+    function press(kind, eventTime) {
+      const t = now();
+      if (state !== 'wait' && state !== 'signal') return;
+      const plausible = eventTime > 0 && eventTime <= t;
+      // Касание случилось ещё в паузе, а обработчик дошёл до него уже в новой попытке
+      if (state === 'wait' && plausible && eventTime >= t0 && eventTime < trial.from) return;
+      if (input === null) input = kind;
+      if (input !== kind) return;
+      if (state === 'wait') { trial.earlyTaps += 1; return; }
+
+      const byEvent = plausible && eventTime >= trial.from;
+      const rtMs = (byEvent ? eventTime : t) - trial.shownAt;
+      const clock = byEvent ? 'event' : 'handler';
+      if (t - frameAt > RULES.frameLimitMs) trial.timingIssue = true;
+      if (rtMs >= RULES.maxRtMs) settle('miss', null, null);
+      else settle(rtMs < RULES.minRtMs ? 'premature' : 'hit', rtMs, clock);
+    }
+
+    function abort() {
+      if (state === 'done') return;
+      state = 'aborted';
+      onSignal(false);
+    }
+
+    return { id, frame, press, abort, get state() { return state; } };
+  }
+
+  // ---------- Расчёт ----------
+
+  function median(values) {
+    if (values.length === 0) return null;
+    const v = [...values].sort((a, b) => a - b);
+    const mid = v.length >> 1;
+    return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+  }
+
+  const sortEvents = (events) => [...events].sort((a, b) => ms(a.at) - ms(b.at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+  /** Качество и медиана одного раунда, без сравнения с прошлым. */
+  function assess(round) {
+    const hits = round.trials.filter((t) => t.result === 'hit');
+    const valid = hits.filter((t) => !t.timingIssue);
+    const falseStarts = round.trials.reduce((n, t) => n + t.earlyTaps + (t.result === 'premature' ? 1 : 0), 0);
+    const reliable = valid.length >= RULES.minHits && falseStarts <= RULES.maxFalseStarts;
+    let problem = null;
+    if (!reliable) {
+      if (falseStarts > RULES.maxFalseStarts) problem = 'early';
+      else problem = hits.length >= RULES.minHits ? 'frames' : 'missed';
+    }
+    return { validHits: valid.length, falseStarts, medianMs: median(valid.map((t) => t.rtMs)), reliable, problem };
+  }
+
+  /** Личный ориентир B и допуск T по списку медиан. */
+  function baselineOf(values) {
+    const baselineMs = median(values);
+    const mad = median(values.map((v) => Math.abs(v - baselineMs)));
+    return { baselineMs, toleranceMs: Math.max(RULES.minTolerance * baselineMs, RULES.madFactor * mad) };
+  }
+
+  function compare(x, { baselineMs, toleranceMs }) {
+    if (x > baselineMs + toleranceMs) return 'slower';
+    if (x < baselineMs - toleranceMs) return 'faster';
+    return 'typical';
+  }
+
+  const countDays = (list) => new Set(list.map((r) => r.localDate)).size;
+
+  /**
+   * Сводка по каждому раунду в хронологическом порядке.
+   * Раунд сравнивается только с теми, что закончились до его начала.
+   */
+  function summarize(events) {
+    const kept = new Map(); // способ ввода → раунды, учтённые в ориентире
+    return sortEvents(events).filter(isRound).map((round) => {
+      const { validHits, falseStarts, medianMs, reliable, problem } = assess(round);
+      const key = `${round.protocol} ${round.input}`;
+      if (!kept.has(key)) kept.set(key, []);
+      const list = kept.get(key);
+      const start = ms(round.startedAt);
+
+      let end = list.length;
+      while (end > 0 && ms(list[end - 1].at) > start) end -= 1;
+      const base = list.slice(Math.max(0, end - RULES.baseSize), end);
+      const known = base.length >= RULES.baseRounds && countDays(base) >= RULES.baseDays;
+
+      if (reliable && (list.length === 0 || start - ms(list[list.length - 1].at) >= RULES.repeatMs)) {
+        list.push({ at: round.at, localDate: round.localDate, medianMs });
+      }
+
+      const summary = { roundId: round.id, validHits, falseStarts, medianMs, baselineMs: null, toleranceMs: null, status: 'unreliable' };
+      let progress = null;
+      if (reliable && known) {
+        Object.assign(summary, baselineOf(base.map((r) => r.medianMs)));
+        summary.status = compare(medianMs, summary);
+      } else if (reliable) {
+        const counted = list.slice(-RULES.baseSize);
+        const days = countDays(counted);
+        summary.status = 'learning';
+        progress = {
+          rounds: Math.min(counted.length, RULES.baseRounds),
+          days: Math.min(days, RULES.baseDays),
+          ready: counted.length >= RULES.baseRounds && days >= RULES.baseDays,
+        };
+      }
+      return { summary, progress, problem, round };
+    });
+  }
+
+  // ---------- Тексты и состояние экрана ----------
+
+  const msText = (value) => `${Math.round(value)} мс`;
+
+  function resultOf({ summary, progress, problem }) {
+    const pair = () => `${msText(summary.medianMs)} · обычно ${msText(summary.baselineMs)}`;
+    switch (summary.status) {
+      case 'typical': return { gem: 'mid', title: 'В твоём обычном диапазоне', line: pair() };
+      case 'slower': return { gem: 'low', title: 'Медленнее обычного', line: pair(), extra: 'Можно сделать паузу' };
+      case 'faster': return { gem: 'high', title: 'Быстрее обычного', line: pair() };
+      case 'learning': return {
+        gem: 'dots',
+        ...(progress.ready
+          ? { title: 'Готово.', line: 'Следующий замер можно будет сравнить' }
+          : { title: 'Знакомимся с твоей реакцией', line: `${progress.rounds} из ${RULES.baseRounds} замеров · ${progress.days} из ${RULES.baseDays} дней` }),
+        extra: `Медиана ${msText(summary.medianMs)}`,
+        lit: progress.rounds,
+      };
+      default: return {
+        gem: 'matte',
+        title: 'Замер не удалось сравнить',
+        line: {
+          early: 'Слишком много ранних касаний',
+          frames: 'Браузер задержал показ сигнала',
+          missed: `Поймано ${summary.validHits} из ${RULES.trials} искр`,
+        }[problem],
+      };
+    }
+  }
+
+  /** Что показать на главном экране. Чистая функция от истории и текущего времени. */
+  function homeView(events, time) {
+    const today = stamp(time).localDate;
+    const sorted = sortEvents(events);
+    const results = summarize(sorted);
+    const last = results[results.length - 1];
+    const mark = sorted.filter(isMark).pop();
+    const view = {
+      gem: 'empty', lit: 0, title: 'Первый замер', line: '', extra: '', when: '',
+      note: false, hint: 'full', start: 'Начать · ≈30 секунд',
+    };
+    if (last) {
+      const result = resultOf(last);
+      const when = whenText(last.round, today);
+      Object.assign(view, { note: true, hint: 'short', start: 'Новый замер · ≈30 секунд' });
+      if (Math.abs(time - ms(last.round.at)) < RULES.freshMs) {
+        Object.assign(view, result, { when: `Замер ${when}` });
+      } else {
+        Object.assign(view, {
+          gem: 'dim', title: `Последний замер ${when}`, line: result.title,
+          extra: last.summary.status === 'learning' ? result.line : '',
+        });
+      }
+      if (mark && ms(mark.at) >= ms(last.round.at)) {
+        Object.assign(view, { gem: 'dim', lit: 0, line: '', extra: '', when: `Последний замер ${when}` });
+      }
+    }
+    if (mark && (!last || ms(mark.at) >= ms(last.round.at))) {
+      if (mark.localDate === today) view.title = `Сил больше нет · отмечено в ${clockOf(mark)}`;
+      else Object.assign(view, { title: 'Сил больше нет', line: `Отмечено ${whenText(mark, today)}` });
+    }
+    return view;
+  }
+
+  const STATUS_TEXT = {
+    typical: 'В обычном диапазоне',
+    slower: 'Медленнее обычного',
+    faster: 'Быстрее обычного',
+    learning: 'Знакомство',
+    unreliable: 'Не удалось сравнить',
+  };
+
+  /** История по датам, новые записи сверху. */
+  function historyView(events, time) {
+    const today = stamp(time).localDate;
+    const summaries = new Map(summarize(events).map(({ summary }) => [summary.roundId, summary]));
+    const groups = [];
+    for (const e of sortEvents(events).reverse()) {
+      let group = groups[groups.length - 1];
+      if (!group || group.date !== e.localDate) {
+        const name = dayName(e.localDate, today);
+        group = { date: e.localDate, name: name[0].toUpperCase() + name.slice(1), rows: [] };
+        groups.push(group);
+      }
+      const row = { id: e.id, kind: e.kind, time: clockOf(e), title: 'Сил больше нет', facts: '' };
+      if (isRound(e)) {
+        const s = summaries.get(e.id);
+        row.title = STATUS_TEXT[s.status];
+        row.facts = `${s.medianMs === null ? 'Нет медианы' : msText(s.medianMs)} · ${s.validHits} из ${RULES.trials} искр · фальстартов ${s.falseStarts}`;
+      }
+      group.rows.push(row);
+    }
+    return groups;
+  }
+
+  // ---------- Выгрузка ----------
+
+  function buildExport(events, time) {
+    const unique = sortEvents(new Map(events.map((e) => [e.id, e])).values());
+    return {
+      schemaVersion: 1,
+      scoringVersion: 'relative-median-v1',
+      exportedAt: new Date(time).toISOString(),
+      events: unique,
+      summaries: summarize(unique).map(({ summary }) => summary),
+    };
+  }
+
+  function exportName(time) {
+    const local = { ...stamp(time) };
+    return `mana-keeper-${local.localDate}-${clockOf(local).replace(':', '')}.json`;
+  }
+
+  globalThis.ManaCore = {
+    PROTOCOL, RULES, stamp, makeWaits, createRound, median, assess, baselineOf, compare,
+    sortEvents, summarize, homeView, historyView, buildExport, exportName,
+  };
+})();
+</script>
+
+<!-- Экран, ввод и хранение -->
+<script id="mk-app">
+(() => {
+  'use strict';
+
+  const core = globalThis.ManaCore;
+  const $ = (id) => document.getElementById(id);
+  const root = document.documentElement;
+
+  function uuid() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 15) | 64;
+    b[8] = (b[8] & 63) | 128;
+    return [...b].map((x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join('');
+  }
+
+  // ---------- Хранилище: IndexedDB, а при сбое память до закрытия страницы ----------
+
+  const DB_WAIT_MS = 4000;    // дольше базу не ждём
+  const SAVE_WAIT_MS = 1000;  // дольше не задерживаем показ результата
+  const LATE = new Error('База не отвечает');
+  const saved = new Map();    // прочитано из базы или подтверждено записью
+  const unsaved = new Map();  // запись ещё идёт или не удалась
+  const failed = new Set();   // id, которые не удалось записать
+  let storageOk = null;       // null — ещё не знаем
+  let opening = null;         // промис с открытой базой
+  let isOpen = false;
+  let gaveUp = false;         // не дождались открытия, оно ещё может случиться
+
+  const allEvents = () => [...new Map([...saved, ...unsaved]).values()];
+
+  function openDb() {
+    opening ??= new Promise((resolve, reject) => {
+      const request = indexedDB.open('mana-keeper', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('events', { keyPath: 'id' });
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = closeDb;
+        db.onclose = () => { opening = null; isOpen = false; };
+        isOpen = true;
+        resolve(db);
+        // База ожила после таймаута: перечитываем историю и дописываем то, что в памяти
+        if (gaveUp) { gaveUp = false; reload(); }
+      };
+      request.onerror = () => reject(request.error);
+    });
+    return opening;
+  }
+
+  function closeDb() {
+    opening?.then((db) => db.close(), () => {});
+    opening = null;
+    isOpen = false;
+  }
+
+  /** Одна транзакция. Успех — только когда она завершена на устройстве. */
+  async function transact(mode, work) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('events', mode, { durability: 'strict' });
+      const request = work(tx.objectStore('events'));
+      tx.oncomplete = () => resolve(request.result);
+      tx.onabort = () => reject(tx.error ?? new Error('Транзакция прервана'));
+    });
+  }
+
+  function inTime(promise) {
+    let timer;
+    const late = new Promise((_, reject) => {
+      timer = setTimeout(() => { gaveUp = !isOpen; reject(LATE); }, DB_WAIT_MS);
+    });
+    return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+  }
+
+  async function run(mode, work) {
+    try {
+      return await inTime(transact(mode, work));
+    } catch (error) {
+      if (error === LATE) throw error;
+      // Браузер мог закрыть соединение, пока вкладка спала: открываем заново один раз
+      closeDb();
+      return inTime(transact(mode, work));
+    }
+  }
+
+  async function saveEvent(event) {
+    unsaved.set(event.id, event);
+    try {
+      await run('readwrite', (store) => store.put(event));
+      saved.set(event.id, event);
+      unsaved.delete(event.id);
+      failed.delete(event.id);
+      storageOk = true;
+      return true;
+    } catch {
+      failed.add(event.id);
+      return false;
+    }
+  }
+
+  async function removeEvent(id) {
+    if (storageOk !== false) await run('readwrite', (store) => store.delete(id));
+    saved.delete(id);
+    unsaved.delete(id);
+    failed.delete(id);
+  }
+
+  async function removeAll() {
+    if (storageOk !== false) await run('readwrite', (store) => store.clear());
+    saved.clear();
+    unsaved.clear();
+    failed.clear();
+  }
+
+  async function reload() {
+    try {
+      const events = await run('readonly', (store) => store.getAll());
+      saved.clear();
+      for (const e of events) saved.set(e.id, e);
+      storageOk = true;
+    } catch {
+      storageOk = false;
+    }
+    if (storageOk) for (const id of [...failed]) await saveEvent(unsaved.get(id));
+    render();
+  }
+
+  // ---------- Главный экран ----------
+
+  let round = null;        // активный раунд
+  let raf = 0;
+  let notice = '';         // «Замер прерван…»
+  let justPlayed = false;  // сразу после раунда вместо инструкции показан результат
+  let undo = null;         // { id, saved, armedAt, timer }
+  let marking = false;
+
+  function say(text) {
+    $('live').textContent = '';
+    setTimeout(() => { $('live').textContent = text; }, 60);
+  }
+
+  function setText(id, text) {
+    $(id).textContent = text;
+    $(id).hidden = text === '';
+  }
+
+  function render({ pour = false } = {}) {
+    if (round) return;
+    const view = core.homeView(allEvents(), Date.now());
+    const gem = $('gem');
+    if (pour) {
+      gem.dataset.gem = 'empty';
+      gem.classList.add('pour');
+      void gem.getBoundingClientRect(); // старт со дна
+      setTimeout(() => gem.classList.remove('pour'), 500);
+    }
+    gem.dataset.gem = view.gem;
+    [...$('dots').children].forEach((dot, i) => dot.classList.toggle('lit', i < view.lit));
+
+    setText('r-title', view.title);
+    $('r-title').classList.toggle('long', view.title.length > 28);
+    setText('r-line', view.line);
+    setText('r-extra', view.extra);
+    setText('r-when', view.when);
+    $('r-note').hidden = !view.note;
+    $('hint-full').hidden = view.hint !== 'full';
+    $('hint-short').hidden = view.hint !== 'short' || justPlayed;
+    $('start').textContent = view.start;
+
+    setText('notice', notice);
+    const alarm = failed.size > 0 ? 'Не удалось сохранить на устройстве.\nСкачай копию до закрытия.'
+      : storageOk === false ? 'История недоступна.\nНовые записи останутся только до закрытия страницы.' : '';
+    setText('alarm-text', alarm);
+    $('alarm').hidden = alarm === '';
+    $('alarm-save').hidden = failed.size === 0;
+    $('where').hidden = alarm !== '';
+
+    const undoFocused = document.activeElement === $('undo-button');
+    $('mark').hidden = undo !== null;
+    $('mark').disabled = marking;
+    $('undo').hidden = undo === null;
+    if (undo) $('undo-text').textContent = undo.saved ? 'Отметка сохранена' : 'Отметка до закрытия страницы';
+    else if (undoFocused) $('mark').focus();
+
+    delete $('home').dataset.loading;
+    if ($('history').open) renderHistory();
+  }
+
+  // ---------- Игра ----------
+
+  // Первые 500 мс после раунда экран результата не принимает нажатия,
+  // а жест, начатый в игре, не срабатывает и позже
+  let guardUntil = 0;
+  let gestureAt = 0;
+  document.addEventListener('pointerdown', () => { gestureAt = performance.now(); }, true);
+  document.addEventListener('pointerup', () => {
+    if (gestureAt < guardUntil) guardUntil = Math.max(guardUntil, performance.now() + 100);
+  }, true);
+  document.addEventListener('click', (e) => {
+    if (performance.now() < guardUntil) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  function showGame(on) {
+    root.dataset.view = on ? 'game' : 'home';
+    $('home').hidden = on;
+    $('game').hidden = !on;
+    window.scrollTo(0, 0);
+  }
+
+  function startRound() {
+    if (round) return;
+    notice = '';
+    justPlayed = false;
+    const mine = core.createRound({
+      id: uuid(),
+      waits: core.makeWaits(Math.random),
+      now: () => performance.now(),
+      wall: () => Date.now(),
+      onWait: () => $('ready').classList.add('off'),
+      onSignal: (on) => $('spark').classList.toggle('on', on),
+      onTrial: (n) => $('ticks').children[n - 1].classList.add('on'),
+      onDone: (event) => { if (round === mine) finishRound(event); },
+    });
+    round = mine;
+    $('ready').classList.remove('off');
+    for (const tick of $('ticks').children) tick.classList.remove('on');
+    showGame(true);
+    $('field').focus({ preventScroll: true });
+    const loop = () => {
+      if (round !== mine) return; // кадр прошлого раунда
+      mine.frame();
+      if (round === mine) raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+  }
+
+  function leaveGame() {
+    cancelAnimationFrame(raf);
+    round = null;
+    guardUntil = performance.now() + 500;
+    showGame(false);
+  }
+
+  /** Кристалл появляется, когда запись уже подтверждена: увидела результат — можно закрывать страницу. */
+  async function finishRound(event) {
+    const saving = saveEvent(event);
+    await Promise.race([saving, new Promise((done) => { setTimeout(done, SAVE_WAIT_MS); })]);
+    leaveGame();
+    justPlayed = true;
+    render({ pour: true });
+    $('result').focus({ preventScroll: true });
+    const { title, line, extra } = core.homeView(allEvents(), Date.now());
+    say([title, line, extra].filter(Boolean).map((part) => part.replace(/\.?$/, '.')).join(' '));
+    const ok = await saving;
+    render();
+    if (!ok) say($('alarm-text').textContent);
+  }
+
+  function abortRound() {
+    if (!round || round.state === 'done') return; // завершённый раунд прервать нельзя, он уже сохраняется
+    round.abort();
+    leaveGame();
+    notice = 'Замер прерван.\nНачни заново, когда удобно.';
+    render();
+    say(notice);
+  }
+
+  $('start').addEventListener('click', startRound);
+  $('exit').addEventListener('click', abortRound);
+
+  $('field').addEventListener('pointerdown', (e) => {
+    if (!round || !e.isPrimary || e.button !== 0) return;
+    round.press({ touch: 'touch', pen: 'pen' }[e.pointerType] ?? 'mouse', e.timeStamp);
+  });
+  $('field').addEventListener('contextmenu', (e) => e.preventDefault());
+  document.addEventListener('keydown', (e) => {
+    // Пробел на самой кнопке «Выйти» остаётся её нажатием
+    if (!round || e.code !== 'Space' || e.target === $('exit')) return;
+    e.preventDefault();
+    if (!e.repeat) round.press('keyboard', e.timeStamp);
+  });
+
+  window.addEventListener('blur', abortRound);
+  window.addEventListener('pagehide', abortRound);
+  window.addEventListener('orientationchange', abortRound);
+  screen.orientation?.addEventListener?.('change', abortRound);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) abortRound();
+    else { justPlayed = false; reload(); }
+  });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) reload(); });
+  setInterval(() => { if (!round && !document.hidden) render(); }, 60000);
+
+  // ---------- Отметка «Сил больше нет» ----------
+
+  function dropUndo() {
+    if (undo) clearTimeout(undo.timer);
+    undo = null;
+  }
+
+  $('mark').addEventListener('click', async () => {
+    if (marking || undo) return;
+    marking = true;
+    notice = '';
+    const event = { id: uuid(), kind: 'depleted', ...core.stamp(Date.now()) };
+    const saving = saveEvent(event);
+    render(); // экран отвечает сразу, подтверждение — после записи
+    const ok = await saving;
+    marking = false;
+    undo = {
+      id: event.id,
+      saved: ok,
+      armedAt: performance.now() + 500, // второе касание подряд не отменяет отметку
+      timer: setTimeout(() => { dropUndo(); render(); }, 10000),
+    };
+    render();
+    say(ok ? 'Отметка сохранена' : $('alarm-text').textContent);
+  });
+
+  $('undo-button').addEventListener('click', async () => {
+    if (!undo || performance.now() < undo.armedAt) return;
+    const { id } = undo;
+    dropUndo();
+    try {
+      await removeEvent(id);
+      say('Отметка отменена');
+    } catch {
+      notice = 'Не удалось отменить. Отметка осталась в истории.';
+      say(notice);
+    }
+    render();
+    $('mark').focus({ preventScroll: true });
+  });
+
+  // ---------- История ----------
+
+  function renderHistory() {
+    const groups = core.historyView(allEvents(), Date.now());
+    const empty = groups.length === 0;
+    const held = document.activeElement?.dataset.row;
+    $('history-empty').hidden = !empty;
+    $('save-json').disabled = empty;
+    $('wipe').disabled = empty;
+    $('history-list').replaceChildren(...groups.flatMap((group) => {
+      const title = document.createElement('h3');
+      title.textContent = group.name;
+      const list = document.createElement('ul');
+      list.className = 'rows';
+      list.append(...group.rows.map((row) => {
+        const li = document.createElement('li');
+        const time = document.createElement('time');
+        time.dateTime = `${group.date}T${row.time}`;
+        time.textContent = row.time;
+        const body = document.createElement('div');
+        const name = document.createElement('p');
+        name.append(time, row.title);
+        body.append(name);
+        if (row.facts) {
+          const facts = document.createElement('p');
+          facts.className = 'facts';
+          facts.textContent = row.facts;
+          body.append(facts);
+        }
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.textContent = 'Удалить';
+        del.dataset.row = row.id;
+        del.setAttribute('aria-label', `Удалить: ${row.title}, ${row.time}`);
+        del.addEventListener('click', () => deleteRow(row));
+        li.append(body, del);
+        return li;
+      }));
+      return [title, list];
+    }));
+    if (held) rowButtons().find((b) => b.dataset.row === held)?.focus({ preventScroll: true });
+  }
+
+  const rowButtons = () => [...$('history-list').querySelectorAll('button')];
+
+  function historyNotice(text) {
+    setText('history-notice', text);
+  }
+
+  /** Вопрос с безопасным ответом по умолчанию. */
+  function ask(text) {
+    const box = $('ask');
+    $('ask-text').textContent = text;
+    box.returnValue = 'no';
+    box.showModal();
+    $('ask-no').focus();
+    return new Promise((resolve) => {
+      box.addEventListener('close', () => resolve(box.returnValue === 'yes'), { once: true });
+    });
+  }
+  $('ask-no').addEventListener('click', () => $('ask').close('no'));
+  $('ask-yes').addEventListener('click', () => $('ask').close('yes'));
+
+  async function deleteRow(row) {
+    if (!await ask(row.kind === 'round' ? `Удалить замер в ${row.time}?` : `Удалить отметку в ${row.time}?`)) return;
+    const index = rowButtons().findIndex((b) => b.dataset.row === row.id);
+    try {
+      await removeEvent(row.id);
+      if (undo?.id === row.id) dropUndo();
+      historyNotice('');
+      say('Запись удалена');
+    } catch {
+      historyNotice('Не удалось удалить. Запись осталась на месте.');
+      $('history').scrollTop = 0;
+    }
+    render();
+    const buttons = rowButtons();
+    (buttons[index] ?? buttons[index - 1] ?? $('close-history')).focus({ preventScroll: true });
+  }
+
+  $('wipe').addEventListener('click', async () => {
+    if (!await ask('Удалить все замеры и отметки с этого устройства?')) return;
+    try {
+      await removeAll();
+    } catch {
+      historyNotice('Не удалось удалить данные. Записи остались на месте.');
+      render();
+      $('close-history').focus({ preventScroll: true });
+      $('history').scrollTop = 0;
+      return;
+    }
+    dropUndo();
+    notice = '';
+    justPlayed = false;
+    $('history').close();
+    render();
+    say('Все данные удалены');
+  });
+
+  function saveJson() {
+    const time = Date.now();
+    const text = JSON.stringify(core.buildExport(allEvents(), time), null, 2);
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = core.exportName(time);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  $('save-json').addEventListener('click', saveJson);
+  $('alarm-save').addEventListener('click', saveJson);
+
+  $('open-history').addEventListener('click', () => {
+    historyNotice('');
+    renderHistory();
+    $('history').showModal();
+    $('history').scrollTop = 0;
+    $('close-history').focus();
+  });
+  $('close-history').addEventListener('click', () => $('history').close());
+  for (const box of [$('history'), $('ask')]) {
+    box.addEventListener('keydown', (e) => { // Tab ходит по кругу и не покидает панель
+      if (e.key !== 'Tab' || e.target.closest('dialog') !== box) return;
+      const buttons = [...box.querySelectorAll('button:not(:disabled)')];
+      const [first, last] = [buttons[0], buttons[buttons.length - 1]];
+      if (e.shiftKey ? document.activeElement === first : document.activeElement === last) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    });
+  }
+  $('history').addEventListener('close', () => $('open-history').focus());
+
+  reload();
+})();
+</script>
+</body>
+</html>
